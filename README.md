@@ -6,23 +6,27 @@ usando **GitHub Actions**, com **um branch por ambiente**.
 ## Modelo de branches
 
 ```
-main                  ← scripts, workflows, config (NÃO contém dashboards)
+ops/grafana-backup    ← DEFAULT BRANCH: scripts, workflows, config (sem dashboards)
 ├── env/dev           ← apenas dashboards do Grafana de dev
 ├── env/hml           ← apenas dashboards do Grafana de hml
 └── env/prd           ← apenas dashboards do Grafana de prd
 ```
 
-- **Tudo que é código vive em `main`.** Bug fix? PR para main e pronto — os branches de env *não* precisam ser atualizados.
+> **Por que `ops/grafana-backup` e não `main`?** Política do Enterprise proíbe
+> workflows em `main`. Como `schedule` do GitHub Actions só dispara da branch
+> padrão, a default branch deste repo foi movida para `ops/grafana-backup`.
+
+- **Tudo que é código vive em `ops/grafana-backup`.** Bug fix? PR para essa branch e pronto — as branches de env *não* precisam ser atualizadas.
 - **Cada `env/*` contém só os dashboards do seu Grafana**, em `instances/<env>/`.
   Histórico, PRs, CODEOWNERS e branch protection são **por ambiente**.
-- O workflow agendado vive em `main` e roda em **matrix** (3 jobs paralelos),
+- O workflow agendado vive em `ops/grafana-backup` e roda em **matrix** (3 jobs paralelos),
   cada um faz checkout do seu branch `env/<env>` e dá push apenas nele.
 
 ## Como atende a cada critério
 
 | Critério                                  | Atendimento |
 |-------------------------------------------|------------|
-| Pipeline automatizado                     | `backup.yml` em `main` com `schedule` horário |
+| Pipeline automatizado                     | `backup.yml` em `ops/grafana-backup` com `schedule` horário |
 | 513 dashboards exportados                 | `/api/search?type=dash-db` paginado |
 | Grava no GitHub                           | `git push` para `env/<env>` na própria action |
 | Histórico de versões                      | `git log` no branch do ambiente |
@@ -67,6 +71,10 @@ Campos voláteis (`id`, `version`, `iteration`) são removidos para diff estáve
 
 ## Setup
 
+> **Importante**: a branch padrão deste repo é `ops/grafana-backup` (não `main`).
+> No GitHub Enterprise: **Settings → Branches → Default branch** → trocar para `ops/grafana-backup`
+> **antes** de tentar disparar workflows agendados.
+
 ### 1. Service Accounts no Grafana
 Em **cada** Grafana (dev/hml/prd):
 1. **Administration → Service accounts → Add** (role **Admin** se for usar restore; **Viewer** basta para só backup).
@@ -79,23 +87,23 @@ Em **cada** Grafana (dev/hml/prd):
 - `GRAFANA_TOKEN_PRD`
 
 ### 3. URLs em `config/instances.yml`
-Edite [config/instances.yml](config/instances.yml) com as URLs reais e faça commit em `main`.
+Edite [config/instances.yml](config/instances.yml) com as URLs reais e faça commit em `ops/grafana-backup`.
 
 ### 4. Permissões do workflow
 **Settings → Actions → General → Workflow permissions** → **Read and write permissions**.
 
 ### 5. Criar os 3 branches de ambiente (bootstrap)
-A partir do `main`, crie cada branch (inicialmente idêntico a `main`):
+A partir do `ops/grafana-backup`, crie cada branch (inicialmente idêntico):
 
 ```powershell
-git checkout main
+git checkout ops/grafana-backup
 git pull
 git checkout -b env/dev ; git push -u origin env/dev
-git checkout main
+git checkout ops/grafana-backup
 git checkout -b env/hml ; git push -u origin env/hml
-git checkout main
+git checkout ops/grafana-backup
 git checkout -b env/prd ; git push -u origin env/prd
-git checkout main
+git checkout ops/grafana-backup
 ```
 
 > O **primeiro** backup de cada ambiente vai popular `instances/<env>/` no
@@ -119,7 +127,7 @@ Em **Settings → Branches** para `env/prd`: exigir PR para mudanças manuais,
 ## Operação
 
 ### Backup
-- **Automático**: cron horária em `main`. Roda 3 jobs em paralelo, um por env.
+- **Automático**: cron horária em `ops/grafana-backup`. Roda 3 jobs em paralelo, um por env.
 - **Manual**: **Actions → Backup Grafana Dashboards → Run workflow**
   - `env`: `all` (padrão), `dev`, `hml` ou `prd`.
 
@@ -186,8 +194,8 @@ python scripts/backup.py --instance dev --data-dir C:\tmp\data\instances
 
 ## Atualizando scripts/workflows
 
-Tudo vive em `main`. Os branches `env/*` **não** precisam receber as mudanças
-— o workflow sempre faz checkout dos scripts de `main` e dos dados de `env/<env>`.
+Tudo vive em `ops/grafana-backup`. Os branches `env/*` **não** precisam receber as mudanças
+— o workflow sempre faz checkout dos scripts de `ops/grafana-backup` e dos dados de `env/<env>`.
 
 ---
 

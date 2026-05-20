@@ -1,8 +1,8 @@
 name: Backup Grafana Dashboards
 
 # Modelo: 1 ambiente = 1 branch (env/<env>).
-# Este workflow vive em main, roda em matrix e dá push de cada env no
-# seu branch correspondente.
+# Default branch deste repo: ops/grafana-backup (contém scripts + workflows).
+# Este workflow roda em matrix e dá push de cada env no seu branch correspondente.
 
 on:
   schedule:
@@ -52,10 +52,10 @@ jobs:
       matrix:
         env: ${{ fromJSON(needs.plan.outputs.envs) }}
     steps:
-      - name: Checkout main (scripts/workflows/config)
+      - name: Checkout default branch (scripts/workflows/config)
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ops/grafana-backup
           path: main
 
       - name: Checkout env branch (dados)

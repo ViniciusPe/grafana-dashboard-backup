@@ -50,10 +50,10 @@ jobs:
     timeout-minutes: 30
     environment: grafana-restore-${{ inputs.env }}
     steps:
-      - name: Checkout main (scripts)
+      - name: Checkout default branch (scripts)
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ops/grafana-backup
           path: main
 
       - name: Checkout env branch (dados)
